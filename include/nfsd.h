@@ -13,5 +13,20 @@
 #include <pthread.h>
 #include <sys/socket.h>
 
+typedef struct {
+    char *file_name;
+    pthread_mutex_t lock;
+    pthread_cond_t no_writes;
+    pthread_cond_t no_reads;
+} file_t;
+
+typedef struct {
+    file_t curr_file;
+    file_t *next_file;
+} file_storage_t;
+
+int server_init(int port_num, char *dir, file_storage_t *file_storage);
+int parse_args(char *cmd_buf);
+int run_cmd(char **argv);
 
 #endif
