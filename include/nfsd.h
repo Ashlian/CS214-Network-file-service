@@ -12,6 +12,8 @@
 #include <unistd.h>
 #include <pthread.h>
 #include <sys/socket.h>
+#include <netdb.h>
+#include "arraylist.h"
 
 typedef struct {
     char *file_name;
@@ -27,8 +29,10 @@ typedef struct {
 
 // TODO: Add client struct to handle mutliple messages
 
-int server_init(int port_num, char *dir, file_storage_t *file_storage);
-int parse_args(char *cmd_buf, char **argv);
-int run_cmd(char **argv);
+int socket_init(char *port_num);
+int files_init(char *dir, file_storage_t *file_storage);
+int parse_args(char *cmd_buf, arraylist_t *args);
+int run_cmd(arraylist_t * args);
+int is_cmd(char *cmd);
 
 #endif

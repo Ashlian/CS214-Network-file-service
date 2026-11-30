@@ -23,10 +23,10 @@ unsigned al_length (arraylist_t *list) {
     return list->length;
 }
 
-int al_append (arraylist_t *list, void *item) {
+int al_append (arraylist_t *list, char *item) {
     if (list->length == list->capacity) {
         unsigned newlen = list->capacity * 2;
-        char **newdata = realloc (list->data, newlen * sizeof(void *));
+        char **newdata = realloc (list->data, newlen * sizeof(char *));
     if (!newdata) return -1;
         list->capacity = newlen;
         list->data = newdata;
