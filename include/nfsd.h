@@ -25,8 +25,10 @@ typedef struct {
     file_t *next_file;
 } file_storage_t;
 
+// TODO: Add client struct to handle mutliple messages
+
 int server_init(int port_num, char *dir, file_storage_t *file_storage);
-int parse_args(char *cmd_buf);
+int parse_args(char *cmd_buf, char **argv);
 int run_cmd(char **argv);
 
 #endif
