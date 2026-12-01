@@ -1,18 +1,34 @@
 #include "nfsd.h"
 
 int main(int argc, char **argv) {
-    file_storage_t file_storage;
+    file_storage_t *file_storage = NULL;
     int listen_socket = socket_init(argv[1]);
     if (listen_socket == -1) {
-        // TODO: Error handling
+        exit(EXIT_FAILURE);
     }
+
+    int files = files_init(argv[2], file_storage);
+    if (files == -1) { 
+        exit(EXIT_FAILURE);
+    }
+
+    while (1) {
+        client_t *client = malloc(sizeof(client_t));
+        if (!client) {
+            perror("malloc");
+            continue;
+        } 
+
+        // TODO: Accept clients 
+    }
+
     return 1;
 }
 
 // TODO: Test
 /*
-* Intializes the listening socket to serve clients
-*/
+ * Intializes the listening socket to serve clients
+ */
 int socket_init(char *port_num){
     struct addrinfo hint, *info_list, *info;
     int error, sock;
@@ -66,6 +82,15 @@ int files_init(char *dir, file_storage_t *file_storage) {
 
         if (file_type == DT_REG) {
             // TODO: Set up file data and add to linked list
+            file_t curr_file = {file_name, PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER, PTHREAD_COND_INITIALIZER};
+            file_storage_t new_file = {curr_file, NULL};
+            if(file_storage == NULL) {
+                file_storage = &new_file;
+            } 
+            else {
+                file_storage->next = &new_file;
+                file_storage = file_storage->next;
+            }
         }
     }
     return 1;
@@ -73,8 +98,8 @@ int files_init(char *dir, file_storage_t *file_storage) {
 
 // TODO: Make sure this actually works
 /*
-* After a client hits newline, split the message into arguments
-*/
+ * After a client hits newline, split the message into arguments
+ */
 int parse_args(char *cmd_buf, arraylist_t *args){
     int len = strlen(cmd_buf);
     char *endptr = cmd_buf + len;
@@ -91,8 +116,8 @@ int parse_args(char *cmd_buf, arraylist_t *args){
 
 // TODO
 /*
-* Takes in the arguments and runs the command given
-*/
+ * Takes in the arguments and runs the command given
+ */
 int run_cmd(arraylist_t *args){
     return 1;
 }
@@ -116,4 +141,12 @@ int is_cmd(char *cmd) {
     else {
         return 0;
     }
+}
+
+// TODO: Client handling
+/*
+ * Handles client messages
+ */
+void *client_thread(void *arg) {
+
 }

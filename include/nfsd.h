@@ -24,8 +24,16 @@ typedef struct {
 
 typedef struct {
     file_t curr_file;
-    file_t *next_file;
+    file_storage_t *next;
 } file_storage_t;
+
+typedef struct {
+    int sock; // clients connection socket
+    socklen_t addr_len; 
+    char *buf;
+    int len, cap;
+    // TODO: Add file descriptors?
+} client_t;
 
 // TODO: Add client struct to handle mutliple messages
 
@@ -34,5 +42,7 @@ int files_init(char *dir, file_storage_t *file_storage);
 int parse_args(char *cmd_buf, arraylist_t *args);
 int run_cmd(arraylist_t * args);
 int is_cmd(char *cmd);
+
+void *client_thread(void *arg);
 
 #endif
