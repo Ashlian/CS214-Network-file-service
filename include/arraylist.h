@@ -4,12 +4,12 @@ typedef struct {
     char **data;
     unsigned capacity;
     unsigned length;
-} arraylist_t;
+} Arraylist;
 
-int al_init(arraylist_t *list, unsigned cap);
-int al_destroy(arraylist_t *list);
-unsigned al_length(arraylist_t *list);
-int al_append(arraylist_t *list, char *item);
-char *al_pop(arraylist_t *list);
+int al_init(Arraylist *list, unsigned cap);
+int al_destroy(Arraylist *list);
+unsigned al_length(Arraylist *list);
+int al_append(Arraylist *list, char *item);
+char *al_pop(Arraylist *list);
 
 #endif
