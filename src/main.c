@@ -4,26 +4,26 @@
 #include "server.h"
 
 int main(int argc, char **argv) {
-    file_storage_t *file_storage = NULL;
-    int listen_socket = socket_init(argv[1]);
-    if (listen_socket == -1) {
-        exit(EXIT_FAILURE);
+    if (argc != 3) {
+        fprintf(stderr, "Incorrect args");
+        return EXIT_FAILURE;
     }
+
+    file_storage_t *file_storage = NULL;
 
     int files = files_init(argv[2], file_storage);
     if (files == -1) {
         exit(EXIT_FAILURE);
     }
 
-    while (1) {
-        Client *client = malloc(sizeof(Client));
-        if (!client) {
-            perror("malloc");
-            continue;
-        }
-
-        // TODO: Accept clients
+    int server_fd = socket_init(argv[1]);
+    if (server_fd == -1) {
+        exit(EXIT_FAILURE);
     }
 
-    return 1;
+    int status = server_run(server_fd);
+
+    close(server_fd);
+
+    return status == 0;
 }

@@ -11,7 +11,7 @@ int files_init(char *dir, file_storage_t *file_storage) {
     while ((dir_entry = readdir(dir_ptr))) {
         // Get file type/name
         unsigned char file_type = dir_entry->d_type;
-        const char *file_name = dir_entry->d_name;
+        char *file_name = dir_entry->d_name;
 
         if (file_type == DT_REG) {
             // TODO: Set up file data and add to linked list
