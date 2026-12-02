@@ -4,8 +4,10 @@
 static void *handle_client(void *arg);
 
 // TODO: Test
-/*
- * Intializes the listening socket to serve clients
+/**
+ * @brief Create a listening TCP socket.
+ * @param port_num Port to listen on.
+ * @return Socket descriptor on success, or -1 on error.
  */
 int socket_init(const char *port_num) {
     struct addrinfo hint, *info_list, *info;
@@ -48,6 +50,11 @@ int socket_init(const char *port_num) {
     return sock;
 }
 
+/**
+ * @brief Accept clients and start a detached thread for each.
+ * @param server_fd Listening socket descriptor.
+ * @return -1 if accepting a client fails; otherwise runs indefinitely.
+ */
 int server_run(int server_fd) {
     while (1) {
         int client_fd = accept(server_fd, NULL, NULL);
@@ -83,6 +90,11 @@ int server_run(int server_fd) {
     }
 }
 
+/**
+ * @brief Read and log client messages, then close the connection.
+ * @param arg Allocated socket descriptor pointer, freed by this function.
+ * @return NULL when the client disconnects or a read fails.
+ */
 static void *handle_client(void *arg) {
     int client_fd = *(int *)arg;
     free(arg);

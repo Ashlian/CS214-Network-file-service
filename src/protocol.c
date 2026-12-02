@@ -4,6 +4,13 @@ static int get_code_count(const char *code);
 static int append_field(Message *msg, const char *field);
 static int read_field(int fd, char *field, InputBuffer *input);
 
+/**
+ * @brief Read a command code and its arguments (excluding WR payloads).
+ * @param fd Input descriptor.
+ * @param msg Message receiving allocated arguments.
+ * @param input Reusable input buffer.
+ * @return 1 on success, 0 on initial EOF, or -1 on error.
+ */
 int read_message(int fd, Message *msg, InputBuffer *input) {
     char field[BUFFER_SIZE];
 
@@ -34,6 +41,13 @@ int read_message(int fd, Message *msg, InputBuffer *input) {
     return 1;
 }
 
+/**
+ * @brief Read a pipe-delimited field.
+ * @param fd Input descriptor.
+ * @param field Output string with BUFFER_SIZE bytes available.
+ * @param input Reusable input buffer.
+ * @return 1 on success, 0 on initial EOF, or -1 on error.
+ */
 static int read_field(int fd, char *field, InputBuffer *input) {
     size_t idx = 0;
 
@@ -69,6 +83,12 @@ static int read_field(int fd, char *field, InputBuffer *input) {
     }
 }
 
+/**
+ * @brief Append an allocated copy of a field.
+ * @param msg Destination message.
+ * @param field String to copy.
+ * @return 0 on success or -1 on failure.
+ */
 static int append_field(Message *msg, const char *field) {
     if (msg->argc >= MAX_ARGS) {
         return -1;
@@ -83,6 +103,10 @@ static int append_field(Message *msg, const char *field) {
     return 0;
 }
 
+/**
+ * @brief Free arguments and reset the argument count and payload length.
+ * @param msg Message to clear.
+ */
 void clear_message(Message *msg) {
     for (int i = 0; i < msg->argc; i++) {
         free(msg->argv[i]);
@@ -91,6 +115,11 @@ void clear_message(Message *msg) {
     msg->payload_len = 0;
 }
 
+/**
+ * @brief Look up a command's argument count.
+ * @param code Command code.
+ * @return Argument count, or -1 for an unknown code.
+ */
 static int get_code_count(const char *code) {
     if (strcmp(code, "LI") == 0)
         return 0;
