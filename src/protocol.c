@@ -1,35 +1,107 @@
 #include "protocol.h"
 
-// TODO: Make sure this actually works
-/*
- * After a client hits newline, split the message into arguments
- */
-int parse_args(char *cmd_buf, arraylist_t *args) {
-    int len = strlen(cmd_buf);
-    char *endptr = cmd_buf + len;
-    if (*endptr != '|') {
-        return -1; // TODO: Error Handling
+static int get_code_count(const char *code);
+static int append_field(Message *msg, const char *field);
+static int read_field(int fd, char *field, InputBuffer *input);
+
+int read_message(int fd, Message *msg, InputBuffer *input) {
+    char field[BUFFER_SIZE];
+
+    int status = read_field(fd, field, input);
+    if (status <= 0) {
+        return status;
     }
-    char *token = strtok(cmd_buf, "|");
-    while (token != NULL) {
-        al_append(args, token);
-        token = strtok(NULL, "|");
+
+    int argc = get_code_count(field);
+    if (argc < 0) {
+        return -1;
     }
+
+    if (append_field(msg, field) == -1)
+        return -1;
+    // TODO: Handle WR separately
+
+    for (int i = 0; i < argc; i++) {
+        status = read_field(fd, field, input);
+        if (status <= 0) {
+            return -1;
+        }
+
+        if (append_field(msg, field) == -1)
+            return -1;
+    }
+
     return 1;
 }
 
-int is_cmd(char *cmd) {
-    if (strcmp(cmd, "LI") == 0) {
-        return 1;
-    } else if (strcmp(cmd, "OP") == 0) {
-        return 1;
-    } else if (strcmp(cmd, "CL") == 0) {
-        return 1;
-    } else if (strcmp(cmd, "RE") == 0) {
-        return 1;
-    } else if (strcmp(cmd, "WR") == 0) {
-        return 1;
-    } else {
-        return 0;
+static int read_field(int fd, char *field, InputBuffer *input) {
+    size_t idx = 0;
+
+    while (1) {
+        if (input->pos >= input->len) {
+            ssize_t bytes = read(fd, input->buf, BUFFER_SIZE);
+
+            if (bytes < 0) {
+                perror("read");
+                return -1;
+            }
+
+            if (bytes == 0)
+                return idx == 0 ? 0 : -1;
+
+            input->pos = 0;
+            input->len = (size_t)bytes;
+        }
+
+        char c = input->buf[input->pos++];
+
+        if (c == '|') {
+            field[idx] = '\0';
+            return 1;
+        }
+
+        if (idx >= BUFFER_SIZE - 1) {
+            fprintf(stderr, "InputBuffer overflow\n");
+            return -1;
+        }
+
+        field[idx++] = c;
     }
+}
+
+static int append_field(Message *msg, const char *field) {
+    if (msg->argc >= MAX_ARGS) {
+        return -1;
+    }
+
+    char *copy = strdup(field);
+    if (!copy)
+        return -1;
+
+    msg->argv[msg->argc++] = copy;
+
+    return 0;
+}
+
+void clear_message(Message *msg) {
+    for (int i = 0; i < msg->argc; i++) {
+        free(msg->argv[i]);
+    }
+    msg->argc = 0;
+    msg->payload_len = 0;
+}
+
+static int get_code_count(const char *code) {
+    if (strcmp(code, "LI") == 0)
+        return 0;
+    if (strcmp(code, "OP") == 0)
+        return 3;
+    if (strcmp(code, "CL") == 0)
+        return 1;
+    if (strcmp(code, "RE") == 0)
+        return 2;
+    if (strcmp(code, "WR") == 0)
+        return 3;
+
+    return -1;
 }

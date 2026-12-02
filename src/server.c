@@ -1,4 +1,7 @@
 #include "server.h"
+#include "protocol.h"
+
+static void *handle_client(void *arg);
 
 // TODO: Test
 /*
@@ -84,17 +87,19 @@ static void *handle_client(void *arg) {
     int client_fd = *(int *)arg;
     free(arg);
 
-    char buf[4096];
-    ssize_t bytes;
+    InputBuffer input = {0};
+    Message msg = {0};
 
-    while ((bytes = read(client_fd, buf, sizeof(buf))) > 0) {
-        fprintf(stderr, "Client %d: received %zd bytes\n", client_fd, bytes);
+    while (read_message(client_fd, &msg, &input) > 0) {
+        for (int i = 0; i < msg.argc; i++) {
+            fprintf(stderr, "argv[%d]: %s\n", i, msg.argv[i]);
+        }
+        clear_message(&msg);
     }
 
-    if (bytes < 0)
-        perror("read");
+    clear_message(&msg);
+    close(client_fd);
 
     fprintf(stderr, "Client %d disconnected\n", client_fd);
-    close(client_fd);
     return NULL;
 }

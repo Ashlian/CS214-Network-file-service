@@ -1,15 +1,26 @@
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
 
-#include "arraylist.h"
-#include <fcntl.h>
-#include <limits.h>
-#include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
+#include <unistd.h>
 
-int parse_args(char *cmd_buf, arraylist_t *args);
-int is_cmd(char *cmd);
+#define BUFFER_SIZE 4096
+#define MAX_ARGS 4
+typedef struct {
+    char buf[BUFFER_SIZE];
+    size_t pos;
+    size_t len;
+} InputBuffer;
+
+typedef struct {
+    int argc;
+    char *argv[MAX_ARGS];
+    size_t payload_len;
+} Message;
+
+int read_message(int fd, Message *msg, InputBuffer *input);
+void clear_message(Message *msg);
 
 #endif
