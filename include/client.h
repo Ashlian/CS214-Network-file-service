@@ -2,6 +2,7 @@
 #define CLIENT_H
 
 #include "arraylist.h"
+#include <stdio.h>
 #include <sys/socket.h>
 
 // TODO: Add client struct to handle mutliple messages
@@ -14,6 +15,6 @@ typedef struct {
 } Client;
 
 void *client_thread(void *arg);
-int run_cmd(arraylist_t *args);
+int run_cmd(Arraylist *args);
 
 #endif

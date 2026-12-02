@@ -4,10 +4,10 @@
 /*
  * Handles client messages
  */
-void *client_thread(void *arg) {}
+void *client_thread(void *arg) { return NULL; }
 
 // TODO
 /*
  * Takes in the arguments and runs the command given
  */
-int run_cmd(arraylist_t *args) { return 1; }
+int run_cmd(Arraylist *args) { return 1; }
