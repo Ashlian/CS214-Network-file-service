@@ -19,7 +19,23 @@ typedef struct {
     char *argv[MAX_ARGS];
 } Message;
 
+typedef enum { MSG_SUCCESS = 1, MSG_EOF = 0, MSG_ERROR = -1, MSG_MALFORMED = -2 } MessageStatus;
+
+typedef enum {
+    ERR_UNKNOWN = 0,
+    ERR_MALFORMED = 1,
+    ERR_FILE_UNKNOWN = 10,
+    ERR_NOT_FOUND = 11,
+    ERR_NOT_OPEN = 12,
+    ERR_OPEN_READING = 13,
+    ERR_OPEN_WRITING = 14
+} ErrorCode;
+
 int read_message(int fd, Message *msg, InputBuffer *input);
 void clear_message(Message *msg);
+
+int send_ok(int fd);
+int send_error(int fd, int code);
+int send_text(int fd, const char *data, size_t len);
 
 #endif

@@ -2,8 +2,9 @@
 
 static int get_code_count(const char *code);
 static int append_field(Message *msg, const char *field);
-static int read_field(int fd, char *field, InputBuffer *input);
-static int read_payload(int fd, char *out, size_t len, InputBuffer *input);
+static MessageStatus read_field(int fd, char *field, InputBuffer *input);
+static MessageStatus read_payload(int fd, char *out, size_t len, InputBuffer *input);
+static int write_all(int fd, const char *buf, size_t len);
 
 /**
  * @brief Read a command, its arguments, and any WR payload.
@@ -12,59 +13,64 @@ static int read_payload(int fd, char *out, size_t len, InputBuffer *input);
  * @param input Reusable input buffer.
  * @return 1 on success, 0 on initial EOF, or -1 on error.
  */
-int read_message(int fd, Message *msg, InputBuffer *input) {
+MessageStatus read_message(int fd, Message *msg, InputBuffer *input) {
     char field[BUFFER_SIZE];
 
-    int status = read_field(fd, field, input);
-    if (status <= 0) {
+    MessageStatus status = read_field(fd, field, input);
+    if (status != MSG_SUCCESS)
         return status;
-    }
 
     int argc = get_code_count(field);
     if (argc < 0) {
-        return -1;
+        return MSG_MALFORMED; // Unknown code
     }
 
     if (append_field(msg, field) == -1)
-        return -1;
+        return MSG_ERROR;
 
     for (int i = 0; i < argc; i++) {
         status = read_field(fd, field, input);
-        if (status <= 0) {
-            return -1;
+
+        if (status == MSG_EOF) {
+            return MSG_MALFORMED;
         }
 
+        if (status != MSG_SUCCESS)
+            return status;
+
         if (append_field(msg, field) == -1)
-            return -1;
+            return MSG_ERROR;
     }
 
     // Handle WR separately
     if (strcmp(msg->argv[0], "WR") == 0) {
         // Read length field
         if (msg->argv[2][0] == '-')
-            return -1;
+            return MSG_MALFORMED;
         size_t payload_len = (size_t)strtoul(msg->argv[2], NULL, 10);
 
         char *payload = malloc(payload_len + 1);
         if (!payload)
-            return -1;
+            return MSG_ERROR;
 
-        if (read_payload(fd, payload, payload_len + 1, input) <= 0) {
+        status = read_payload(fd, payload, payload_len + 1, input);
+
+        if (status != MSG_SUCCESS) {
             free(payload);
-            return -1;
+            return status;
         }
 
         // Read and verify trailing '|'
         if (payload[payload_len] != '|') {
             free(payload);
-            return -1;
+            return MSG_MALFORMED;
         }
         payload[payload_len] = '\0';
         // Store payload
         msg->argv[msg->argc++] = payload;
     }
 
-    return 1;
+    return MSG_SUCCESS;
 }
 
 /**
@@ -78,6 +84,35 @@ void clear_message(Message *msg) {
     msg->argc = 0;
 }
 
+int send_ok(int fd) { return write_all(fd, "OK|", 3); }
+
+int send_text(int fd, const char *data, size_t len) {
+    char header[128];
+
+    int n = snprintf(header, sizeof(header), "TX|%zu|", len);
+
+    if (n < 0 || n >= sizeof(header)) {
+        return -1;
+    }
+
+    if (write_all(fd, header, n) == -1) {
+        return -1;
+    }
+
+    if (write_all(fd, data, len) == -1) {
+        return -1;
+    }
+
+    return write_all(fd, "|", 1);
+}
+
+int send_error(int fd, int code) {
+    char buf[7];
+
+    snprintf(buf, sizeof(buf), "ER|%02d|", code);
+
+    return write_all(fd, buf, 6);
+}
 /**
  * @brief Read one byte, refilling the input buffer as needed.
  * @param fd Input descriptor.
@@ -85,22 +120,22 @@ void clear_message(Message *msg) {
  * @param input Reusable input buffer.
  * @return 1 on success, 0 on EOF, or -1 on error.
  */
-static int read_byte(int fd, char *c, InputBuffer *input) {
+static MessageStatus read_byte(int fd, char *c, InputBuffer *input) {
     if (input->pos >= input->len) {
         ssize_t bytes = read(fd, input->buf, BUFFER_SIZE);
 
         if (bytes < 0) {
             perror("read");
-            return -1;
+            return MSG_ERROR;
         } else if (bytes == 0)
-            return 0;
+            return MSG_EOF;
 
         input->pos = 0;
         input->len = (size_t)bytes;
     }
 
     *c = input->buf[input->pos++];
-    return 1;
+    return MSG_SUCCESS;
 }
 
 /**
@@ -111,17 +146,22 @@ static int read_byte(int fd, char *c, InputBuffer *input) {
  * @param input Reusable input buffer.
  * @return 1 on success or -1 on EOF or error.
  */
-static int read_payload(int fd, char *out, size_t len, InputBuffer *input) {
+static MessageStatus read_payload(int fd, char *out, size_t len, InputBuffer *input) {
     size_t idx = 0;
 
     while (idx < len) {
-        if (read_byte(fd, &out[idx], input) <= 0) {
-            return -1;
-        }
+        MessageStatus status = read_byte(fd, &out[idx], input);
+
+        if (status == MSG_EOF)
+            return MSG_MALFORMED;
+
+        if (status != MSG_SUCCESS)
+            return status;
+
         idx++;
     }
 
-    return 1;
+    return MSG_SUCCESS;
 }
 
 /**
@@ -131,26 +171,29 @@ static int read_payload(int fd, char *out, size_t len, InputBuffer *input) {
  * @param input Reusable input buffer.
  * @return 1 on success, 0 on initial EOF, or -1 on error.
  */
-static int read_field(int fd, char *field, InputBuffer *input) {
+static MessageStatus read_field(int fd, char *field, InputBuffer *input) {
     size_t idx = 0;
-    int status = 0;
+    MessageStatus status = 0;
     char c;
 
-    while ((status = read_byte(fd, &c, input)) > 0) {
+    while ((status = read_byte(fd, &c, input)) == MSG_SUCCESS) {
         if (c == '|') {
             field[idx] = '\0';
-            return 1;
+            return MSG_SUCCESS;
         }
 
         if (idx >= BUFFER_SIZE - 1) {
             fprintf(stderr, "InputBuffer overflow\n");
-            return -1;
+            return MSG_ERROR;
         }
 
         field[idx++] = c;
     }
 
-    return idx == 0 ? status : -1;
+    if (status == MSG_EOF && idx > 0)
+        return MSG_MALFORMED;
+
+    return status;
 }
 
 /**
@@ -192,4 +235,20 @@ static int get_code_count(const char *code) {
         return 2;
 
     return -1;
+}
+
+static int write_all(int fd, const char *buf, size_t len) {
+    size_t idx = 0;
+
+    while (idx < len) {
+        ssize_t bytes = write(fd, buf + idx, len - idx);
+
+        if (bytes <= 0) {
+            return -1;
+        }
+
+        idx += bytes;
+    }
+
+    return 0;
 }

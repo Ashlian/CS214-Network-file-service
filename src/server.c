@@ -98,14 +98,20 @@ static void *handle_client(void *arg) {
     int client_fd = *(int *)arg;
     free(arg);
 
+    int status;
     InputBuffer input = {0};
     Message msg = {0};
 
-    while (read_message(client_fd, &msg, &input) > 0) {
+    while ((status = read_message(client_fd, &msg, &input)) == MSG_SUCCESS) {
         for (int i = 0; i < msg.argc; i++) {
             fprintf(stderr, "argv[%d]: %s\n", i, msg.argv[i]);
         }
+
         clear_message(&msg);
+    }
+
+    if (status = MSG_MALFORMED) {
+        send_error(client_fd, ERR_MALFORMED);
     }
 
     clear_message(&msg);
