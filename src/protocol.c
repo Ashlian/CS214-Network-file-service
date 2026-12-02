@@ -3,9 +3,10 @@
 static int get_code_count(const char *code);
 static int append_field(Message *msg, const char *field);
 static int read_field(int fd, char *field, InputBuffer *input);
+static int read_payload(int fd, char *out, size_t len, InputBuffer *input);
 
 /**
- * @brief Read a command code and its arguments (excluding WR payloads).
+ * @brief Read a command, its arguments, and any WR payload.
  * @param fd Input descriptor.
  * @param msg Message receiving allocated arguments.
  * @param input Reusable input buffer.
@@ -26,7 +27,6 @@ int read_message(int fd, Message *msg, InputBuffer *input) {
 
     if (append_field(msg, field) == -1)
         return -1;
-    // TODO: Handle WR separately
 
     for (int i = 0; i < argc; i++) {
         status = read_field(fd, field, input);
@@ -36,6 +36,89 @@ int read_message(int fd, Message *msg, InputBuffer *input) {
 
         if (append_field(msg, field) == -1)
             return -1;
+    }
+
+    // Handle WR separately
+    if (strcmp(msg->argv[0], "WR") == 0) {
+        // Read length field
+        if (msg->argv[2][0] == '-')
+            return -1;
+        size_t payload_len = (size_t)strtoul(msg->argv[2], NULL, 10);
+
+        char *payload = malloc(payload_len + 1);
+        if (!payload)
+            return -1;
+
+        if (read_payload(fd, payload, payload_len + 1, input) <= 0) {
+            free(payload);
+            return -1;
+        }
+
+        // Read and verify trailing '|'
+        if (payload[payload_len] != '|') {
+            free(payload);
+            return -1;
+        }
+        payload[payload_len] = '\0';
+        // Store payload
+        msg->argv[msg->argc++] = payload;
+    }
+
+    return 1;
+}
+
+/**
+ * @brief Free arguments (including any WR payload) and reset the count.
+ * @param msg Message to clear.
+ */
+void clear_message(Message *msg) {
+    for (int i = 0; i < msg->argc; i++) {
+        free(msg->argv[i]);
+    }
+    msg->argc = 0;
+}
+
+/**
+ * @brief Read one byte, refilling the input buffer as needed.
+ * @param fd Input descriptor.
+ * @param c Output byte.
+ * @param input Reusable input buffer.
+ * @return 1 on success, 0 on EOF, or -1 on error.
+ */
+static int read_byte(int fd, char *c, InputBuffer *input) {
+    if (input->pos >= input->len) {
+        ssize_t bytes = read(fd, input->buf, BUFFER_SIZE);
+
+        if (bytes < 0) {
+            perror("read");
+            return -1;
+        } else if (bytes == 0)
+            return 0;
+
+        input->pos = 0;
+        input->len = (size_t)bytes;
+    }
+
+    *c = input->buf[input->pos++];
+    return 1;
+}
+
+/**
+ * @brief Read exactly len bytes without interpreting delimiters for WR.
+ * @param fd Input descriptor.
+ * @param out Output buffer with at least len bytes available.
+ * @param len Number of bytes to read.
+ * @param input Reusable input buffer.
+ * @return 1 on success or -1 on EOF or error.
+ */
+static int read_payload(int fd, char *out, size_t len, InputBuffer *input) {
+    size_t idx = 0;
+
+    while (idx < len) {
+        if (read_byte(fd, &out[idx], input) <= 0) {
+            return -1;
+        }
+        idx++;
     }
 
     return 1;
@@ -50,25 +133,10 @@ int read_message(int fd, Message *msg, InputBuffer *input) {
  */
 static int read_field(int fd, char *field, InputBuffer *input) {
     size_t idx = 0;
+    int status = 0;
+    char c;
 
-    while (1) {
-        if (input->pos >= input->len) {
-            ssize_t bytes = read(fd, input->buf, BUFFER_SIZE);
-
-            if (bytes < 0) {
-                perror("read");
-                return -1;
-            }
-
-            if (bytes == 0)
-                return idx == 0 ? 0 : -1;
-
-            input->pos = 0;
-            input->len = (size_t)bytes;
-        }
-
-        char c = input->buf[input->pos++];
-
+    while ((status = read_byte(fd, &c, input)) > 0) {
         if (c == '|') {
             field[idx] = '\0';
             return 1;
@@ -81,6 +149,8 @@ static int read_field(int fd, char *field, InputBuffer *input) {
 
         field[idx++] = c;
     }
+
+    return idx == 0 ? status : -1;
 }
 
 /**
@@ -104,18 +174,6 @@ static int append_field(Message *msg, const char *field) {
 }
 
 /**
- * @brief Free arguments and reset the argument count and payload length.
- * @param msg Message to clear.
- */
-void clear_message(Message *msg) {
-    for (int i = 0; i < msg->argc; i++) {
-        free(msg->argv[i]);
-    }
-    msg->argc = 0;
-    msg->payload_len = 0;
-}
-
-/**
  * @brief Look up a command's argument count.
  * @param code Command code.
  * @return Argument count, or -1 for an unknown code.
@@ -130,7 +188,8 @@ static int get_code_count(const char *code) {
     if (strcmp(code, "RE") == 0)
         return 2;
     if (strcmp(code, "WR") == 0)
-        return 3;
+        // Read payload separately
+        return 2;
 
     return -1;
 }

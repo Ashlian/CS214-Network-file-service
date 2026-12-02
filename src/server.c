@@ -3,7 +3,6 @@
 
 static void *handle_client(void *arg);
 
-// TODO: Test
 /**
  * @brief Create a listening TCP socket.
  * @param port_num Port to listen on.

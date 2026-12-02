@@ -17,7 +17,6 @@ typedef struct {
 typedef struct {
     int argc;
     char *argv[MAX_ARGS];
-    size_t payload_len;
 } Message;
 
 int read_message(int fd, Message *msg, InputBuffer *input);
