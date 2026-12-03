@@ -6,6 +6,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 // Represents each file in the directory (shared by all threads)
 typedef struct FileEntry {
@@ -28,6 +29,6 @@ extern FileEntry *file_list;
 extern pthread_mutex_t files_lock;
 extern char *base_dir;
 
-int files_init(char *dir, FileEntry *file_storage);
+int files_init(void);
 
 #endif

@@ -11,7 +11,7 @@ int main(int argc, char **argv) {
 
     base_dir = argv[2];
 
-    int files = files_init(base_dir, file_list);
+    int files = files_init();
     if (files == -1) {
         exit(EXIT_FAILURE);
     }
