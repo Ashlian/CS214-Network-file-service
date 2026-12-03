@@ -3,15 +3,19 @@
 #include "protocol.h"
 #include "server.h"
 
+FileEntry *file_list = NULL;
+pthread_mutex_t files_lock = PTHREAD_MUTEX_INITIALIZER;
+char *base_dir = NULL;
+
 int main(int argc, char **argv) {
     if (argc != 3) {
         fprintf(stderr, "Incorrect args");
         return EXIT_FAILURE;
     }
 
-    file_storage_t *file_storage = NULL;
+    *base_dir = argv[2];
 
-    int files = files_init(argv[2], file_storage);
+    int files = files_init(base_dir, file_list);
     if (files == -1) {
         exit(EXIT_FAILURE);
     }

@@ -6,18 +6,24 @@
 #include <pthread.h>
 #include <stdio.h>
 
+// Represents each file in the directory (shared by all threads)
 typedef struct {
-    char *file_name;
-    pthread_mutex_t lock;
-    pthread_cond_t no_writes;
-    pthread_cond_t no_reads;
-} file_t;
+    char *name;
+    int readers;
+    int writing;
+    struct FileEntry *next;
+} FileEntry;
 
-typedef struct file_storage_t {
-    file_t curr_file;
-    struct file_storage_t *next;
-} file_storage_t;
+// 
+typedef struct {
+    int in_use; // if slot is in use
+    int client_fd; // client-side fd
+    int real_fd; // server-side fd
+    char mode; // W or R
+    FileEntry *file;
+} OpenFile;
 
-int files_init(char *dir, file_storage_t *file_storage);
+
+int files_init(char *dir, FileEntry *file_storage);
 
 #endif

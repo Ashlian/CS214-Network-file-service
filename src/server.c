@@ -1,7 +1,9 @@
 #include "server.h"
 #include "protocol.h"
+#include "client.h"
 
 static void *handle_client(void *arg);
+
 
 /**
  * @brief Create a listening TCP socket.
@@ -63,21 +65,21 @@ int server_run(int server_fd) {
         }
         fprintf(stderr, "Client %d connected\n", client_fd);
 
-        int *arg = malloc(sizeof(int));
-        if (!arg) {
+        Client *client = calloc(1, sizeof(Client));
+        if (!client) {
             perror("malloc");
             close(client_fd);
             continue;
         }
 
-        *arg = client_fd;
+        client->sock_fd = client_fd;
 
         pthread_t thread;
 
-        int err = pthread_create(&thread, NULL, handle_client, arg);
+        int err = pthread_create(&thread, NULL, handle_client, client);
         if (err != 0) {
             fprintf(stderr, "pthread_create: %s\n", strerror(err));
-            free(arg);
+            free(client);
             close(client_fd);
             continue;
         }
@@ -95,28 +97,32 @@ int server_run(int server_fd) {
  * @return NULL when the client disconnects or a read fails.
  */
 static void *handle_client(void *arg) {
-    int client_fd = *(int *)arg;
-    free(arg);
+    Client* client = (Client *)arg;
 
     int status;
+    int cmd_status;
     InputBuffer input = {0};
     Message msg = {0};
 
-    while ((status = read_message(client_fd, &msg, &input)) == MSG_SUCCESS) {
+    while ((status = read_message(client->sock_fd, &msg, &input)) == MSG_SUCCESS) {
         for (int i = 0; i < msg.argc; i++) {
             fprintf(stderr, "argv[%d]: %s\n", i, msg.argv[i]);
         }
-
+        cmd_status = run_cmd(msg, &client);
+        if(cmd_status == -1) {
+            // TODO: Handle cmd failure
+        }
         clear_message(&msg);
     }
 
     if (status = MSG_MALFORMED) {
-        send_error(client_fd, ERR_MALFORMED);
+        send_error(client->sock_fd, ERR_MALFORMED);
     }
 
     clear_message(&msg);
-    close(client_fd);
+    close(client->sock_fd);
 
-    fprintf(stderr, "Client %d disconnected\n", client_fd);
+    fprintf(stderr, "Client %d disconnected\n", client->sock_fd);
+    free(client);
     return NULL;
 }

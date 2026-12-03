@@ -1,6 +1,6 @@
 #include "files.h"
 
-int files_init(char *dir, file_storage_t *file_storage) {
+int files_init(char *dir, FileEntry *file_storage) {
     DIR *dir_ptr = opendir(dir);
     if (!dir_ptr) {
         perror(dir);
@@ -15,9 +15,7 @@ int files_init(char *dir, file_storage_t *file_storage) {
 
         if (file_type == DT_REG) {
             // TODO: Set up file data and add to linked list
-            file_t curr_file = {file_name, PTHREAD_MUTEX_INITIALIZER, PTHREAD_COND_INITIALIZER,
-                                PTHREAD_COND_INITIALIZER};
-            file_storage_t new_file = {curr_file, NULL};
+            FileEntry new_file = {file_name, 0, 0, NULL};
             if (file_storage == NULL) {
                 file_storage = &new_file;
             } else {

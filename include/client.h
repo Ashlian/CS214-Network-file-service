@@ -2,19 +2,23 @@
 #define CLIENT_H
 
 #include "arraylist.h"
+#include "files.h"
+#include "protocol.h"
 #include <stdio.h>
 #include <sys/socket.h>
 
+extern FileEntry *file_list;
+extern pthread_mutex_t files_lock;
+extern const char *base_dir;
+
+#define MAX_OPEN 64
+
 // TODO: Add client struct to handle mutliple messages
 typedef struct {
-    int sock; // clients connection socket
-    socklen_t addr_len;
-    char *buf;
-    int len, cap;
-    // TODO: Add file descriptors?
+    int sock_fd; // clients connection socket
+    OpenFile files[MAX_OPEN];
 } Client;
 
-void *client_thread(void *arg);
-int run_cmd(Arraylist *args);
+int run_cmd(Message cmd, Client *client);
 
 #endif
