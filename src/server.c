@@ -1,9 +1,8 @@
 #include "server.h"
-#include "protocol.h"
 #include "client.h"
+#include "protocol.h"
 
 static void *handle_client(void *arg);
-
 
 /**
  * @brief Create a listening TCP socket.
@@ -97,7 +96,7 @@ int server_run(int server_fd) {
  * @return NULL when the client disconnects or a read fails.
  */
 static void *handle_client(void *arg) {
-    Client* client = (Client *)arg;
+    Client *client = (Client *)arg;
 
     int status;
     int cmd_status;
@@ -108,18 +107,21 @@ static void *handle_client(void *arg) {
         for (int i = 0; i < msg.argc; i++) {
             fprintf(stderr, "argv[%d]: %s\n", i, msg.argv[i]);
         }
-        cmd_status = run_cmd(msg, &client);
-        if(cmd_status == -1) {
+        cmd_status = run_cmd(&msg, client);
+        if (cmd_status == -1) {
             // TODO: Handle cmd failure
         }
         clear_message(&msg);
     }
 
-    if (status = MSG_MALFORMED) {
+    if (status == MSG_MALFORMED) {
         send_error(client->sock_fd, ERR_MALFORMED);
     }
 
     clear_message(&msg);
+
+    // TODO: Clean up each client
+
     close(client->sock_fd);
 
     fprintf(stderr, "Client %d disconnected\n", client->sock_fd);

@@ -19,6 +19,7 @@ typedef struct {
     OpenFile files[MAX_OPEN];
 } Client;
 
-int run_cmd(Message cmd, Client *client);
+int run_cmd(const Message *cmd, Client *client);
+void client_cleanup(Client *client);
 
 #endif
