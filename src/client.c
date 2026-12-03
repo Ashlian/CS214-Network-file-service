@@ -4,8 +4,8 @@
 /*
  * Takes in the arguments and runs the command given
  */
-int run_cmd(Message cmd, Client *client) { 
-    char *curr_cmd = cmd.argv[0];
+int run_cmd(const Message *cmd, Client *client) { 
+    char *curr_cmd = cmd->argv[0];
     if (strcmp(curr_cmd, "LI") == 0) {
         size_t cap = 256, len = 0;
         char *body = malloc(cap);
