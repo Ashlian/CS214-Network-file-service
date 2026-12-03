@@ -19,7 +19,7 @@ typedef struct {
     char *argv[MAX_ARGS];
 } Message;
 
-typedef enum { MSG_SUCCESS = 1, MSG_EOF = 0, MSG_ERROR = -1, MSG_MALFORMED = -2 } MessageStatus;
+typedef enum { MSG_SUCCESS = 1, MSG_ENDFILE = 0, MSG_ERROR = -1, MSG_MALFORMED = -2 } MessageStatus;
 
 typedef enum {
     ERR_UNKNOWN = 0,

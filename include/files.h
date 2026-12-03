@@ -5,9 +5,10 @@
 #include <dirent.h>
 #include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 // Represents each file in the directory (shared by all threads)
-typedef struct {
+typedef struct FileEntry {
     char *name;
     int readers;
     int writer;

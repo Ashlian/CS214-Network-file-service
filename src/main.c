@@ -9,7 +9,7 @@ int main(int argc, char **argv) {
         return EXIT_FAILURE;
     }
 
-    *base_dir = argv[2];
+    base_dir = argv[2];
 
     int files = files_init(base_dir, file_list);
     if (files == -1) {

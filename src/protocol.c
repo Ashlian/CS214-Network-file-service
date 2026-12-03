@@ -31,7 +31,7 @@ MessageStatus read_message(int fd, Message *msg, InputBuffer *input) {
     for (int i = 0; i < argc; i++) {
         status = read_field(fd, field, input);
 
-        if (status == MSG_EOF) {
+        if (status == MSG_ENDFILE) {
             return MSG_MALFORMED;
         }
 
@@ -128,7 +128,7 @@ static MessageStatus read_byte(int fd, char *c, InputBuffer *input) {
             perror("read");
             return MSG_ERROR;
         } else if (bytes == 0)
-            return MSG_EOF;
+            return MSG_ENDFILE;
 
         input->pos = 0;
         input->len = (size_t)bytes;
@@ -152,7 +152,7 @@ static MessageStatus read_payload(int fd, char *out, size_t len, InputBuffer *in
     while (idx < len) {
         MessageStatus status = read_byte(fd, &out[idx], input);
 
-        if (status == MSG_EOF)
+        if (status == MSG_ENDFILE)
             return MSG_MALFORMED;
 
         if (status != MSG_SUCCESS)
@@ -190,7 +190,7 @@ static MessageStatus read_field(int fd, char *field, InputBuffer *input) {
         field[idx++] = c;
     }
 
-    if (status == MSG_EOF && idx > 0)
+    if (status == MSG_ENDFILE && idx > 0)
         return MSG_MALFORMED;
 
     return status;

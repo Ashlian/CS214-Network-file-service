@@ -4,7 +4,6 @@
 #include "arraylist.h"
 #include "files.h"
 #include "protocol.h"
-#include <stdio.h>
 #include <sys/socket.h>
 
 #define MAX_OPEN 64
