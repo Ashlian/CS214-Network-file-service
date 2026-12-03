@@ -7,8 +7,6 @@ static int cmd_read(Client *client);
 static int cmd_write(Client *client);
 static OpenFile *find_open(Client *client, int client_fd);
 
-
-
 // TODO
 /*
  * Takes in the arguments and runs the command given
@@ -188,25 +186,25 @@ static int cmd_open(Client *client, char mode, int fd, const char *name) {
 
 static int cmd_close(Client *client, int fd) {
     OpenFile *of = find_open(client, fd);
-    if(!of) {
+    if (!of) {
         send_error(client->sock_fd, ERR_NOT_OPEN);
         return MSG_SUCCESS;
-    }
-    else { 
+    } else {
         close(of->real_fd);
         pthread_mutex_lock(&files_lock);
-        if (of->mode == 'R') of->file->readers--;
-        else of->file->writer = 0;
+        if (of->mode == 'R')
+            of->file->readers--;
+        else
+            of->file->writer = 0;
         pthread_mutex_unlock(&files_lock);
         of->in_use = 0;
         send_ok(client->sock_fd);
         return MSG_SUCCESS;
     }
-    
 }
 
 // find the entry for a client descriptor, or NULL
-OpenFile *find_open(Client *client, int client_fd) {
+static OpenFile *find_open(Client *client, int client_fd) {
     for (int i = 0; i < MAX_OPEN; i++)
         if (client->files[i].in_use && client->files[i].client_fd == client_fd)
             return &client->files[i];
