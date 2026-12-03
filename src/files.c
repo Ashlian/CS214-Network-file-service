@@ -15,7 +15,6 @@ int files_init(void) {
 
     while ((dir_entry = readdir(dir_ptr))) {
         unsigned char file_type = dir_entry->d_type;
-        char *file_name = dir_entry->d_name;
 
         if (file_type == DT_REG) {
             // TODO: Set up file data and add to linked list
@@ -35,9 +34,12 @@ int files_init(void) {
             new_file->readers = 0;
             new_file->writer = 0;
 
+            // Add to front of linked list.
             new_file->next = file_list;
             file_list = new_file;
         }
     }
+
+    closedir(dir_ptr);
     return 1;
 }

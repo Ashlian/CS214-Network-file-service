@@ -44,9 +44,12 @@ static int cmd_list(Client *client) {
         return MSG_ERROR;
     }
 
+    pthread_mutex_lock(&files_lock);
+
     if (file_list == NULL) {
-        send_text(client->sock_fd, NULL, len);
-        return 1;
+        pthread_mutex_unlock(&files_lock);
+        free(body);
+        return send_text(client->sock_fd, NULL, 0) == 0 ? MSG_SUCCESS : MSG_ERROR;
     }
 
     for (FileEntry *curr_file = file_list; curr_file != NULL; curr_file = curr_file->next) {
@@ -67,12 +70,17 @@ static int cmd_list(Client *client) {
             if (!bigger) {
                 free(body);
                 perror("Malloc");
+                pthread_mutex_unlock(&files_lock);
                 send_error(client->sock_fd, ERR_UNKNOWN);
-                return -1;
+                return MSG_ERROR;
             }
             body = bigger;
         }
         len += snprintf(body + len, cap - len, "%c %s\n", status, curr_file->name);
     }
-    send_text(client->sock_fd, body, len);
+
+    pthread_mutex_unlock(&files_lock);
+    int result = send_text(client->sock_fd, body, len);
+    free(body);
+    return result == 0 ? MSG_SUCCESS : MSG_ERROR;
 }
