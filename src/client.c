@@ -1,7 +1,7 @@
 #include "client.h"
 
 static int cmd_list(Client *client);
-static int cmd_open(Client *client);
+static int cmd_open(Client *client, char mode, int fd, const char *name);
 static int cmd_close(Client *client);
 static int cmd_read(Client *client);
 static int cmd_write(Client *client);
@@ -17,7 +17,16 @@ int run_cmd(const Message *msg, Client *client) {
     if (strcmp(cmd, "LI") == 0) {
         status = cmd_list(client);
     } else if (strcmp(cmd, "OP") == 0) {
+        char mode = msg->argv[1][0];
+        if (mode != 'R' && mode != 'W') {
+            send_error(client->sock_fd, ERR_MALFORMED);
+            return MSG_MALFORMED;
+        }
 
+        int client_fd = atoi(msg->argv[2]);
+        const char *file_name = msg->argv[3];
+
+        status = cmd_open(client, mode, client_fd, file_name);
     } else if (strcmp(cmd, "CL") == 0) {
 
     } else if (strcmp(cmd, "RE") == 0) {
@@ -49,7 +58,8 @@ static int cmd_list(Client *client) {
     if (file_list == NULL) {
         pthread_mutex_unlock(&files_lock);
         free(body);
-        return send_text(client->sock_fd, NULL, 0) == 0 ? MSG_SUCCESS : MSG_ERROR;
+        send_text(client->sock_fd, NULL, 0);
+        return MSG_SUCCESS;
     }
 
     for (FileEntry *curr_file = file_list; curr_file != NULL; curr_file = curr_file->next) {
@@ -80,7 +90,94 @@ static int cmd_list(Client *client) {
     }
 
     pthread_mutex_unlock(&files_lock);
-    int result = send_text(client->sock_fd, body, len);
+    send_text(client->sock_fd, body, len);
     free(body);
-    return result == 0 ? MSG_SUCCESS : MSG_ERROR;
+    return MSG_SUCCESS;
+}
+
+static int cmd_open(Client *client, char mode, int fd, const char *name) {
+    int slot = -1;
+
+    for (int i = 0; i < MAX_OPEN; i++) {
+        OpenFile curFile = client->files[i];
+        if (curFile.in_use && curFile.client_fd == fd) {
+            // File is already in use by this client
+            send_error(client->sock_fd, ERR_MALFORMED);
+            return MSG_SUCCESS;
+        } else if (!curFile.in_use && slot == -1) {
+            // Unused slot found, but still scan rest in case.
+            slot = i;
+        }
+    }
+
+    if (slot == -1) {
+        // No open slots in files
+        send_error(client->sock_fd, ERR_FILE_UNKNOWN);
+        return MSG_SUCCESS;
+    }
+
+    pthread_mutex_lock(&files_lock);
+
+    FileEntry *file = find_file(name);
+    if (!file && mode == 'R') {
+        // File was not found.
+        pthread_mutex_unlock(&files_lock);
+        send_error(client->sock_fd, ERR_NOT_FOUND);
+        return MSG_SUCCESS;
+    }
+
+    if (file && file->readers > 0 && mode == 'W') {
+        // Write mode can't have any readers.
+        pthread_mutex_unlock(&files_lock);
+        send_error(client->sock_fd, ERR_OPEN_READING);
+        return MSG_SUCCESS;
+    }
+
+    if (file && file->writer > 0) {
+        // Another client is already writing to this file.
+        pthread_mutex_unlock(&files_lock);
+        send_error(client->sock_fd, ERR_OPEN_WRITING);
+        return MSG_SUCCESS;
+    }
+
+    int filesAdded = 0;
+    if (mode == 'W' && !file) {
+        file = add_file(name);
+        if (!file) {
+            pthread_mutex_unlock(&files_lock);
+            send_error(client->sock_fd, ERR_UNKNOWN);
+            return MSG_ERROR;
+        }
+
+        filesAdded = 1;
+    }
+
+    int real_fd = open_file(name, mode);
+    if (real_fd < 0) {
+        // Remove added file if open_file fails.
+        if (filesAdded > 0) {
+            file_list = file->next;
+            free(file->name);
+            free(file);
+        }
+
+        pthread_mutex_unlock(&files_lock);
+        send_error(client->sock_fd, ERR_FILE_UNKNOWN);
+        return MSG_ERROR;
+    }
+
+    if (mode == 'R') {
+        file->readers++;
+    } else {
+        file->writer = 1;
+    }
+
+    OpenFile openFile = {
+        .in_use = 1, .client_fd = fd, .real_fd = real_fd, .mode = mode, .file = file};
+
+    client->files[slot] = openFile;
+
+    pthread_mutex_unlock(&files_lock);
+    send_ok(client->sock_fd);
+    return MSG_SUCCESS;
 }

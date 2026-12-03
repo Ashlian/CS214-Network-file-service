@@ -3,6 +3,7 @@
 
 #define DEFAULT_SOURCE
 #include <dirent.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +30,9 @@ extern FileEntry *file_list;
 extern pthread_mutex_t files_lock;
 extern char *base_dir;
 
+FileEntry *find_file(const char *name);
+FileEntry *add_file(const char *name);
 int files_init(void);
+int open_file(const char *name, char mode);
 
 #endif
