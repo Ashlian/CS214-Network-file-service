@@ -113,7 +113,7 @@ static void *handle_client(void *arg) {
         cmd_status = run_cmd(&msg, client);
         clear_message(&msg);
 
-        if (cmd_status == -1) {
+        if (cmd_status == MSG_ERROR) {
             break;
         }
     }
