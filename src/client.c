@@ -4,7 +4,7 @@ static int cmd_list(Client *client);
 static int cmd_open(Client *client, char mode, int fd, const char *name);
 static int cmd_close(Client *client, int fd);
 static int cmd_read(Client *client);
-static int cmd_write(Client *client);
+static int cmd_write(Client *client, int fd, const char *data, size_t len);
 static OpenFile *find_open(Client *client, int client_fd);
 
 // TODO
@@ -34,7 +34,10 @@ int run_cmd(const Message *msg, Client *client) {
     } else if (strcmp(cmd, "RE") == 0) {
 
     } else if (strcmp(cmd, "WR") == 0) {
+        int fd = atoi(msg->argv[1]);
+        size_t len = strtoul(msg->argv[2], NULL, 10);
 
+        status = cmd_write(client, fd, msg->argv[3], len);
     } else {
         status = MSG_MALFORMED;
     }
@@ -201,6 +204,30 @@ static int cmd_close(Client *client, int fd) {
         send_ok(client->sock_fd);
         return MSG_SUCCESS;
     }
+}
+
+static int cmd_write(Client *client, int fd, const char *data, size_t len) {
+    OpenFile *of = find_open(client, fd);
+    if (!of || of->mode != 'W') {
+        send_error(client->sock_fd, ERR_NOT_OPEN);
+        return MSG_SUCCESS;
+    }
+
+    size_t written = 0;
+
+    while (written < len) {
+        ssize_t bytes = write(of->real_fd, data + written, len - written);
+
+        if (bytes <= 0) {
+            send_error(client->sock_fd, ERR_FILE_UNKNOWN);
+            return MSG_ERROR;
+        }
+
+        written += bytes;
+    }
+
+    send_ok(client->sock_fd);
+    return MSG_SUCCESS;
 }
 
 // find the entry for a client descriptor, or NULL
