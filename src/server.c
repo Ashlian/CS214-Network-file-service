@@ -2,6 +2,12 @@
 #include "client.h"
 #include "protocol.h"
 
+#ifdef DEBUG
+#define DEBUG_LOG(...) fprintf(stderr, __VA_ARGS__)
+#else
+#define DEBUG_LOG(...) ((void)0)
+#endif
+
 static void *handle_client(void *arg);
 
 /**
@@ -62,7 +68,7 @@ int server_run(int server_fd) {
             perror("accept failed");
             return -1;
         }
-        fprintf(stderr, "Client %d connected\n", client_fd);
+        DEBUG_LOG("Client %d connected\n", client_fd);
 
         Client *client = calloc(1, sizeof(Client));
         if (!client) {
@@ -104,9 +110,6 @@ static void *handle_client(void *arg) {
     Message msg = {0};
 
     while ((status = read_message(client->sock_fd, &msg, &input)) == MSG_SUCCESS) {
-        for (int i = 0; i < msg.argc; i++) {
-            fprintf(stderr, "argv[%d]: %s\n", i, msg.argv[i]);
-        }
         cmd_status = run_cmd(&msg, client);
         if (cmd_status == -1) {
             // TODO: Handle cmd failure
@@ -120,7 +123,7 @@ static void *handle_client(void *arg) {
 
     clear_message(&msg);
 
-    fprintf(stderr, "Client %d disconnected\n", client->sock_fd);
+    DEBUG_LOG("Client %d disconnected\n", client->sock_fd);
     client_cleanup(client);
     return NULL;
 }
