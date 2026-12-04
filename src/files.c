@@ -43,14 +43,14 @@ FileEntry *add_file(const char *name) {
     FileEntry *new_file = malloc(sizeof(FileEntry));
     if (!new_file) {
         perror("malloc");
-        return -1;
+        return NULL;
     }
 
     char *copy = strdup(name);
     if (!copy) {
         perror("strdup");
         free(new_file);
-        return -1;
+        return NULL;
     }
 
     new_file->name = copy;
@@ -80,5 +80,5 @@ int open_file(const char *name, char mode) {
         return -1;
     }
 
-    return 1;
+    return open_fd;
 }
