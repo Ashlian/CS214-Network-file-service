@@ -60,6 +60,7 @@ FileEntry *add_file(const char *name) {
     // Add to front of linked list.
     new_file->next = file_list;
     file_list = new_file;
+    return new_file;
 }
 
 int open_file(const char *name, char mode) {
