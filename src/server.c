@@ -111,10 +111,11 @@ static void *handle_client(void *arg) {
 
     while ((status = read_message(client->sock_fd, &msg, &input)) == MSG_SUCCESS) {
         cmd_status = run_cmd(&msg, client);
-        if (cmd_status == -1) {
-            // TODO: Handle cmd failure
-        }
         clear_message(&msg);
+
+        if (cmd_status == -1) {
+            break;
+        }
     }
 
     if (status == MSG_MALFORMED) {

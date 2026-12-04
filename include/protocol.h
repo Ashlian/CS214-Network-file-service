@@ -1,6 +1,8 @@
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
 
+#include <ctype.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,6 +32,8 @@ typedef enum {
     ERR_OPEN_READING = 13,
     ERR_OPEN_WRITING = 14
 } ErrorCode;
+
+int parse_len(const char *data, size_t *out);
 
 int read_message(int fd, Message *msg, InputBuffer *input);
 void clear_message(Message *msg);

@@ -1,5 +1,6 @@
 #include "client.h"
 
+static int parse_fd(const char *data);
 static int cmd_list(Client *client);
 static int cmd_open(Client *client, char mode, int fd, const char *name);
 static int cmd_close(Client *client, int fd);
@@ -7,7 +8,6 @@ static int cmd_read(Client *client, int fd, size_t len);
 static int cmd_write(Client *client, int fd, const char *data, size_t len);
 static OpenFile *find_open(Client *client, int client_fd);
 
-// TODO
 /*
  * Takes in the arguments and runs the command given
  */
@@ -19,26 +19,57 @@ int run_cmd(const Message *msg, Client *client) {
         status = cmd_list(client);
     } else if (strcmp(cmd, "OP") == 0) {
         char mode = msg->argv[1][0];
-        if (mode != 'R' && mode != 'W') {
+        if ((mode != 'R' && mode != 'W') || msg->argv[1][1] != '\0') {
             send_error(client->sock_fd, ERR_MALFORMED);
             return MSG_MALFORMED;
         }
 
-        int client_fd = atoi(msg->argv[2]);
+        int client_fd = parse_fd(msg->argv[2]);
+        if (client_fd < 0) {
+            send_error(client->sock_fd, ERR_MALFORMED);
+            return MSG_MALFORMED;
+        }
+
         const char *file_name = msg->argv[3];
+        if (file_name[0] == '\0') {
+            send_error(client->sock_fd, ERR_MALFORMED);
+            return MSG_MALFORMED;
+        }
 
         status = cmd_open(client, mode, client_fd, file_name);
     } else if (strcmp(cmd, "CL") == 0) {
-        int requested_fd = atoi(msg->argv[1]);
+        int requested_fd = parse_fd(msg->argv[1]);
+        if (requested_fd < 0) {
+            send_error(client->sock_fd, ERR_MALFORMED);
+            return MSG_MALFORMED;
+        }
+
         status = cmd_close(client, requested_fd);
     } else if (strcmp(cmd, "RE") == 0) {
-        int fd = atoi(msg->argv[1]);
-        size_t len = strtoul(msg->argv[2], NULL, 10);
+        int fd = parse_fd(msg->argv[1]);
+        if (fd < 0) {
+            send_error(client->sock_fd, ERR_MALFORMED);
+            return MSG_MALFORMED;
+        }
+        size_t len;
+        if (parse_len(msg->argv[2], &len) < 0) {
+            send_error(client->sock_fd, ERR_MALFORMED);
+            return MSG_MALFORMED;
+        }
 
         status = cmd_read(client, fd, len);
     } else if (strcmp(cmd, "WR") == 0) {
-        int fd = atoi(msg->argv[1]);
-        size_t len = strtoul(msg->argv[2], NULL, 10);
+        int fd = parse_fd(msg->argv[1]);
+        if (fd < 0) {
+            send_error(client->sock_fd, ERR_MALFORMED);
+            return MSG_MALFORMED;
+        }
+
+        size_t len;
+        if (parse_len(msg->argv[2], &len) < 0) {
+            send_error(client->sock_fd, ERR_MALFORMED);
+            return MSG_MALFORMED;
+        }
 
         status = cmd_write(client, fd, msg->argv[3], len);
     } else {
@@ -255,7 +286,7 @@ static int cmd_read(Client *client, int fd, size_t len) {
 
     size_t bytes_read = 0;
     while (bytes_read < len) {
-        ssize_t bytes = read(of->real_fd, data, len - bytes_read);
+        ssize_t bytes = read(of->real_fd, data + bytes_read, len - bytes_read);
 
         if (bytes < 0) {
             free(data);
@@ -304,4 +335,25 @@ static OpenFile *find_open(Client *client, int client_fd) {
         if (client->files[i].in_use && client->files[i].client_fd == client_fd)
             return &client->files[i];
     return NULL;
+}
+
+static int parse_fd(const char *data) {
+    if (data[0] == '\0')
+        return -1;
+
+    int fd = 0;
+
+    for (size_t i = 0; data[i] != '\0'; i++) {
+        if (!isdigit((unsigned char)data[i]))
+            return -1;
+
+        int digit = data[i] - '0';
+
+        if (fd > (INT_MAX - digit) / 10)
+            return -1;
+
+        fd = fd * 10 + digit;
+    }
+
+    return fd;
 }
