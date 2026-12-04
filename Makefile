@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -std=c99 -g -Wall -fsanitize=address,undefined -Iinclude -pthread -D_POSIX_C_SOURCE=200112L
+CFLAGS = -std=c99 -g -Wall -fsanitize=address,undefined -Iinclude -pthread -D_DEFAULT_SOURCE
 
 all: build/nfsd
 

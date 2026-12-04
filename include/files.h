@@ -1,7 +1,6 @@
 #ifndef FILES_H
 #define FILES_H
 
-#define _DEFAULT_SOURCE
 #include <dirent.h>
 #include <fcntl.h>
 #include <pthread.h>

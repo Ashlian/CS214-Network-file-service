@@ -271,13 +271,10 @@ static int cmd_close(Client *client, int fd) {
 
 static int cmd_read(Client *client, int fd, size_t len) {
     OpenFile *of = find_open(client, fd);
-    if (!of) {
+    if (!of || of->mode != 'R') {
         send_error(client->sock_fd, ERR_NOT_OPEN);
         return MSG_SUCCESS;
-    } else if (of->mode != 'R') {
-        send_error(client->sock_fd, ERR_OPEN_WRITING);
-        return MSG_SUCCESS;
-    }
+    } 
 
     char *data = malloc(len > 0 ? len : 1);
     if (!data) {
@@ -305,13 +302,10 @@ static int cmd_read(Client *client, int fd, size_t len) {
 
 static int cmd_write(Client *client, int fd, const char *data, size_t len) {
     OpenFile *of = find_open(client, fd);
-    if (!of) {
+    if (!of || of->mode != 'W') {
         send_error(client->sock_fd, ERR_NOT_OPEN);
         return MSG_SUCCESS;
-    } else if (of->mode != 'W') {
-        send_error(client->sock_fd, ERR_OPEN_READING);
-        return MSG_SUCCESS;
-    }
+    } 
 
     size_t written = 0;
 
