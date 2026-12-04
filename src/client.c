@@ -48,6 +48,34 @@ int run_cmd(const Message *msg, Client *client) {
     return status;
 }
 
+void client_cleanup(Client *client) {
+    pthread_mutex_lock(&files_lock);
+
+    for (int i = 0; i < MAX_OPEN; i++) {
+        OpenFile *of = &client->files[i];
+
+        // Check if open file is in use
+        if (!of->in_use) {
+            continue;
+        }
+        // Close file descriptor
+        close(of->real_fd);
+        // Decrement its user counter
+        if (of->mode == 'R') {
+            of->file->readers--;
+        } else {
+            of->file->writer = 0;
+        }
+        // Mark it not in use
+        of->in_use = 0;
+    }
+
+    pthread_mutex_unlock(&files_lock);
+
+    close(client->sock_fd);
+    free(client);
+}
+
 static int cmd_list(Client *client) {
     size_t cap = 256, len = 0;
 

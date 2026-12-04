@@ -120,11 +120,7 @@ static void *handle_client(void *arg) {
 
     clear_message(&msg);
 
-    // TODO: Clean up each client
-
-    close(client->sock_fd);
-
     fprintf(stderr, "Client %d disconnected\n", client->sock_fd);
-    free(client);
+    client_cleanup(client);
     return NULL;
 }
