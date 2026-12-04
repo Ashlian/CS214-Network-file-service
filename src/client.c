@@ -1,5 +1,6 @@
 #include "client.h"
 
+
 static int parse_fd(const char *data);
 static int cmd_list(Client *client);
 static int cmd_open(Client *client, char mode, int fd, const char *name);

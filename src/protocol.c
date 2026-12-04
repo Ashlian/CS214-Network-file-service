@@ -45,10 +45,9 @@ MessageStatus read_message(int fd, Message *msg, InputBuffer *input) {
     // Handle WR separately
     if (strcmp(msg->argv[0], "WR") == 0) {
         // Read length field
-        size_t payload_len;
-        if (parse_len(msg->argv[2], &payload_len) < 0 || payload_len == SIZE_MAX) {
+        if (msg->argv[2][0] == '-')
             return MSG_MALFORMED;
-        }
+        size_t payload_len = (size_t)strtoul(msg->argv[2], NULL, 10);
 
         char *payload = malloc(payload_len + 1);
         if (!payload)
@@ -114,28 +113,6 @@ int send_error(int fd, int code) {
 
     return write_all(fd, buf, 6);
 }
-int parse_len(const char *data, size_t *out) {
-    if (data[0] == '\0')
-        return -1;
-
-    size_t len = 0;
-
-    for (size_t i = 0; data[i] != '\0'; i++) {
-        if (!isdigit((unsigned char)data[i]))
-            return -1;
-
-        size_t digit = (size_t)(data[i] - '0');
-
-        if (len > (SIZE_MAX - digit) / 10)
-            return -1;
-
-        len = len * 10 + digit;
-    }
-
-    *out = len;
-    return 0;
-}
-
 /**
  * @brief Read one byte, refilling the input buffer as needed.
  * @param fd Input descriptor.
@@ -200,10 +177,6 @@ static MessageStatus read_field(int fd, char *field, InputBuffer *input) {
     char c;
 
     while ((status = read_byte(fd, &c, input)) == MSG_SUCCESS) {
-        if (c == '\0') {
-            return MSG_MALFORMED;
-        }
-
         if (c == '|') {
             field[idx] = '\0';
             return MSG_SUCCESS;
@@ -211,7 +184,7 @@ static MessageStatus read_field(int fd, char *field, InputBuffer *input) {
 
         if (idx >= BUFFER_SIZE - 1) {
             fprintf(stderr, "InputBuffer overflow\n");
-            return MSG_MALFORMED;
+            return MSG_ERROR;
         }
 
         field[idx++] = c;
